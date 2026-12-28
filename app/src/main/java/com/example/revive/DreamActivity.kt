@@ -1,16 +1,13 @@
 package com.example.revive
 
-import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.view.View
-import android.widget.ImageView
 import android.widget.NumberPicker
-import android.widget.TextView
 import androidx.core.app.ActivityCompat
 import com.example.revive.databinding.ActivityDreamBinding
 import java.text.SimpleDateFormat
@@ -20,12 +17,12 @@ import java.util.Locale
 
 class DreamActivity : FilePicker() {
 
-    var currentDate: Calendar? = null
+    private var currentDate: Calendar? = null
 
     // layout/activity_main.xml -> ActivityMainBinding usw.
     private lateinit var binding: ActivityDreamBinding
 
-    @SuppressLint("ClickableViewAccessibility") // cf https://stackoverflow.com/questions/47107105/android-button-has-setontouchlistener-called-on-it-but-does-not-override-perform
+    @SuppressLint("ClickableViewAccessibility") // OnSwipeTouchListener calls performClick for taps.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -38,32 +35,18 @@ class DreamActivity : FilePicker() {
         wantedDate.add(Calendar.YEAR, -1)
 
         // Set text information
-        val mainText = findViewById<View>(R.id.main_text) as TextView
+        val mainText = binding.contentMain.mainText
         val diaryText = "Heute vor einem Jahr hast du geträumt, dass ${findText(wantedDate)}"
         mainText.text = diaryText
 
         // Set gestures
         mainText.setOnTouchListener(object : OnSwipeTouchListener(this@DreamActivity) {
             override fun onSwipeRight() {
-                val wantedDateGesture = currentDate
-                wantedDateGesture?.add(Calendar.DAY_OF_MONTH, -1)
-
-                val yearWanted = wantedDateGesture?.get(Calendar.YEAR)
-                val monthWanted = wantedDateGesture?.get(Calendar.MONTH)
-                val dayWanted = wantedDateGesture?.get(Calendar.DAY_OF_MONTH)
-
-                setTextByCalendarDate(yearWanted, monthWanted, dayWanted)
+                changeDisplayedDateBy(-1)
             }
 
             override fun onSwipeLeft() {
-                val wanteddateGesture = currentDate
-                wanteddateGesture?.add(Calendar.DAY_OF_MONTH, 1)
-
-                val yearWanted = wanteddateGesture?.get(Calendar.YEAR)
-                val monthWanted = wanteddateGesture?.get(Calendar.MONTH)
-                val dayWanted = wanteddateGesture?.get(Calendar.DAY_OF_MONTH)
-
-                setTextByCalendarDate(yearWanted, monthWanted, dayWanted)
+                changeDisplayedDateBy(1)
             }
 
             override fun onSwipeBottom() {
@@ -73,7 +56,7 @@ class DreamActivity : FilePicker() {
         })
 
         // Set image
-        val mainImage = findViewById<View>(R.id.main_image) as ImageView
+        val mainImage = binding.contentMain.mainImage
         mainImage.setImageResource(R.drawable.placeholder)
 
         // Set Float Action Butttons
@@ -105,17 +88,27 @@ class DreamActivity : FilePicker() {
         datePickerDialog.show()
     }
 
-    fun setTextByCalendarDate(year: Int?, month: Int?, dayOfMonth: Int?) {
-        val wantedDate = Calendar.getInstance()
-        wantedDate.set(Calendar.YEAR, year!!)
-        wantedDate.set(Calendar.MONTH, month!!)
-        wantedDate.set(Calendar.DAY_OF_MONTH, dayOfMonth!!)
+    fun setTextByCalendarDate(year: Int, month: Int, dayOfMonth: Int) {
+        val wantedDate = Calendar.getInstance().apply {
+            clear()
+            set(year, month, dayOfMonth)
+        }
 
         val wantedDateFormatted =
             SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(wantedDate.time)
-        val mainText = findViewById<View>(R.id.main_text) as TextView
+        val mainText = binding.contentMain.mainText
         val diaryText = "Am $wantedDateFormatted hast du geträumt, dass ${findText(wantedDate)}"
         mainText.text = diaryText
+    }
+
+    private fun changeDisplayedDateBy(days: Int) {
+        val date = currentDate ?: return
+        date.add(Calendar.DAY_OF_MONTH, days)
+        setTextByCalendarDate(
+            date.get(Calendar.YEAR),
+            date.get(Calendar.MONTH),
+            date.get(Calendar.DAY_OF_MONTH),
+        )
     }
 
     private fun openYearSelection() {
@@ -133,20 +126,13 @@ class DreamActivity : FilePicker() {
         numberPicker.wrapSelectorWheel = true
         numberPicker.value = yearNow - 2
 
-        val valueChangeListener: NumberPicker.OnValueChangeListener? = null
-
         val builder = AlertDialog.Builder(this)
         builder.setTitle("Wähle ein Jahr")
 
         builder.setPositiveButton("OK") { _, _ ->
             setTextByCalendarDate(numberPicker.value, monthNow, dayNow)
         }
-        builder.setNegativeButton("Abbrechen") { _, _ ->
-            valueChangeListener?.onValueChange(
-                numberPicker,
-                numberPicker.value, numberPicker.value
-            )
-        }
+        builder.setNegativeButton("Abbrechen", null)
 
         builder.setView(numberPicker)
         builder.show()
@@ -161,7 +147,7 @@ class DreamActivity : FilePicker() {
         this.currentDate = wantedDate
         return when (diaryText == null) {
             true -> "..."
-            false -> diaryText.substring(11, diaryText.length)
+            false -> diaryText.substringAfter(wantedDateFormatted).trimStart()
         }
     }
 

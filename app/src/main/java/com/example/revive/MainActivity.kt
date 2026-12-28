@@ -1,30 +1,56 @@
 package com.example.revive
 
+import android.accounts.AccountManager
+import android.accounts.Account
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
-import android.view.View
-import android.widget.ImageView
 import android.widget.NumberPicker
-import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
+import androidx.lifecycle.lifecycleScope
+import com.bumptech.glide.Glide
 import com.example.revive.databinding.ActivityMainBinding
+import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.common.AccountPicker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.*
 
-
 class MainActivity : FilePicker() {
 
-    var currentDate: Calendar? = null
+    private var currentDate: Calendar? = null
+    private val httpClient = OkHttpClient()
 
     // layout/activity_main.xml -> ActivityMainBinding usw.
     private lateinit var binding: ActivityMainBinding
 
-    @SuppressLint("ClickableViewAccessibility") // cf https://stackoverflow.com/questions/47107105/android-button-has-setontouchlistener-called-on-it-but-does-not-override-perform
+    private val accountPickerLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                val accountName = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+                if (accountName != null) {
+                    loadGooglePhoto(accountName)
+                }
+            }
+        }
+
+    @SuppressLint("ClickableViewAccessibility") // OnSwipeTouchListener calls performClick for taps.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -37,32 +63,18 @@ class MainActivity : FilePicker() {
         wantedDate.add(Calendar.YEAR, -1)
 
         // Set text information
-        val mainText = findViewById<View>(R.id.main_text) as TextView
+        val mainText = binding.contentMain.mainText
         val diaryText = "Heute vor einem Jahr ${findText(wantedDate)}"
         mainText.text = diaryText
 
         // Set gestures
         mainText.setOnTouchListener(object : OnSwipeTouchListener(this@MainActivity) {
             override fun onSwipeRight() {
-                val wantedDateGesture = currentDate
-                wantedDateGesture?.add(Calendar.DAY_OF_MONTH, -1)
-
-                val yearWanted = wantedDateGesture?.get(Calendar.YEAR)
-                val monthWanted = wantedDateGesture?.get(Calendar.MONTH)
-                val dayWanted = wantedDateGesture?.get(Calendar.DAY_OF_MONTH)
-
-                setTextByCalendarDate(yearWanted, monthWanted, dayWanted)
+                changeDisplayedDateBy(-1)
             }
 
             override fun onSwipeLeft() {
-                val wanteddateGesture = currentDate
-                wanteddateGesture?.add(Calendar.DAY_OF_MONTH, 1)
-
-                val yearWanted = wanteddateGesture?.get(Calendar.YEAR)
-                val monthWanted = wanteddateGesture?.get(Calendar.MONTH)
-                val dayWanted = wanteddateGesture?.get(Calendar.DAY_OF_MONTH)
-
-                setTextByCalendarDate(yearWanted, monthWanted, dayWanted)
+                changeDisplayedDateBy(1)
             }
 
             override fun onSwipeTop() {
@@ -72,7 +84,7 @@ class MainActivity : FilePicker() {
         })
 
         // Set image
-        val mainImage = findViewById<View>(R.id.main_image) as ImageView
+        val mainImage = binding.contentMain.mainImage
         mainImage.setImageResource(R.drawable.placeholder)
 
         // Set Float Action Buttons
@@ -104,17 +116,27 @@ class MainActivity : FilePicker() {
         datePickerDialog.show()
     }
 
-    fun setTextByCalendarDate(year: Int?, month: Int?, dayOfMonth: Int?) {
-        val wantedDate = Calendar.getInstance()
-        wantedDate.set(Calendar.YEAR, year!!)
-        wantedDate.set(Calendar.MONTH, month!!)
-        wantedDate.set(Calendar.DAY_OF_MONTH, dayOfMonth!!)
+    private fun setTextByCalendarDate(year: Int, month: Int, dayOfMonth: Int) {
+        val wantedDate = Calendar.getInstance().apply {
+            clear()
+            set(year, month, dayOfMonth)
+        }
 
         val wantedDateFormatted =
             SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(wantedDate.time)
-        val mainText = findViewById<View>(R.id.main_text) as TextView
+        val mainText = binding.contentMain.mainText
         val diaryText = "Am $wantedDateFormatted ${findText(wantedDate)}"
         mainText.text = diaryText
+    }
+
+    private fun changeDisplayedDateBy(days: Int) {
+        val date = currentDate ?: return
+        date.add(Calendar.DAY_OF_MONTH, days)
+        setTextByCalendarDate(
+            date.get(Calendar.YEAR),
+            date.get(Calendar.MONTH),
+            date.get(Calendar.DAY_OF_MONTH),
+        )
     }
 
     private fun openYearSelection() {
@@ -132,20 +154,13 @@ class MainActivity : FilePicker() {
         numberPicker.wrapSelectorWheel = true
         numberPicker.value = yearNow - 2
 
-        val valueChangeListener: NumberPicker.OnValueChangeListener? = null
-
         val builder = AlertDialog.Builder(this)
         builder.setTitle("Wähle ein Jahr")
 
         builder.setPositiveButton("OK") { _, _ ->
             setTextByCalendarDate(numberPicker.value, monthNow, dayNow)
         }
-        builder.setNegativeButton("Abbrechen") { _, _ ->
-            valueChangeListener?.onValueChange(
-                numberPicker,
-                numberPicker.value, numberPicker.value
-            )
-        }
+        builder.setNegativeButton("Abbrechen", null)
 
         builder.setView(numberPicker)
         builder.show()
@@ -159,10 +174,8 @@ class MainActivity : FilePicker() {
             SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(wantedDate.time)
         val diaryText = fileText.find { it.contains(wantedDateFormatted) }
         this.currentDate = wantedDate
-        return when (diaryText == null) {
-            true -> "gab es keinen Eintrag."
-            false -> diaryText.substring(11, diaryText.length)
-        }
+        return diaryText?.substringAfter(wantedDateFormatted)?.trimStart()
+            ?: "gab es keinen Eintrag."
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -180,11 +193,20 @@ class MainActivity : FilePicker() {
             R.id.action_search -> openSearchBar()
             R.id.action_update_diary -> {
                 openFilePickerAndSaveToInternalStorage("tagebuch.txt")
-                return true
+                true
             }
             R.id.action_update_dreamdiary -> {
                 openFilePickerAndSaveToInternalStorage("traumtagebuch.txt")
-                return true
+                true
+            }
+
+            R.id.action_connect_google_photos -> {
+                val options = AccountPicker.AccountChooserOptions.Builder()
+                    .setAllowableAccountsTypes(listOf(GoogleAuthUtil.GOOGLE_ACCOUNT_TYPE))
+                    .build()
+                val intent = AccountPicker.newChooseAccountIntent(options)
+                accountPickerLauncher.launch(intent)
+                true
             }
 
             else -> super.onOptionsItemSelected(item)
@@ -196,5 +218,77 @@ class MainActivity : FilePicker() {
         return true
     }
 
+    private fun loadGooglePhoto(accountName: String) {
+        lifecycleScope.launch {
+            try {
+                val baseUrl = withContext(Dispatchers.IO) {
+                    fetchGooglePhotoUrl(accountName)
+                }
+                if (baseUrl == null) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "No photo found for this date",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    Glide.with(this@MainActivity)
+                        .load(baseUrl)
+                        .into(binding.contentMain.mainImage)
+                }
+            } catch (exception: Exception) {
+                if (exception is CancellationException) throw exception
+                Log.e(TAG, "Failed to fetch a Google Photos image.", exception)
+                Toast.makeText(
+                    this@MainActivity,
+                    "Could not load a photo from Google Photos",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+
+    private fun fetchGooglePhotoUrl(accountName: String): String? {
+        val account = Account(accountName, GoogleAuthUtil.GOOGLE_ACCOUNT_TYPE)
+        val token = GoogleAuthUtil.getToken(
+            applicationContext,
+            account,
+            "oauth2:https://www.googleapis.com/auth/photoslibrary.readonly",
+        )
+        val wantedDate = Calendar.getInstance().apply {
+            add(Calendar.YEAR, -1)
+        }
+        val date = JSONObject()
+            .put("year", wantedDate.get(Calendar.YEAR))
+            .put("month", wantedDate.get(Calendar.MONTH) + 1)
+            .put("day", wantedDate.get(Calendar.DAY_OF_MONTH))
+        val requestBody = JSONObject()
+            .put("filters", JSONObject().put("dateFilter", JSONObject().put("dates", date)))
+            .toString()
+            .toRequestBody("application/json".toMediaType())
+        val request = Request.Builder()
+            .url("https://photoslibrary.googleapis.com/v1/mediaItems:search")
+            .header("Authorization", "Bearer $token")
+            .post(requestBody)
+            .build()
+
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IOException("Google Photos request failed with HTTP ${response.code}.")
+            }
+            val responseBody = response.body?.string()
+                ?: throw IOException("Google Photos returned an empty response.")
+            val mediaItems = JSONObject(responseBody).optJSONArray("mediaItems")
+                ?: return null
+            return if (mediaItems.length() == 0) {
+                null
+            } else {
+                mediaItems.getJSONObject(0).getString("baseUrl")
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "MainActivity"
+    }
 
 }

@@ -6,6 +6,11 @@
     <string name="action_search">Suche</string>
     <string name="action_update_diary">Tagebuch aktualisieren</string>
     <string name="action_update_dreamdiary">Traumtagebuch aktualisieren</string>
+    <string name="action_connect_google_photos">Connect to Google Photos</string>
+    <string name="set_date_button_description">Choose a date</string>
+    <string name="jump_to_date_button_description">Choose a year</string>
+    <string name="reset_button_description">Return to today</string>
+    <string name="go_back_button_description">Go back to the diary</string>
     <string name="dream_activity_label">&appname; - Traumtagebuch</string>
     <string name="main_activity_label">&appname; - Tagebuch</string>
     <string name="search_hint">Gib ein oder mehrere Suchbegriffe ein</string>

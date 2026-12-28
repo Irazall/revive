@@ -1,56 +1,54 @@
 package com.example.revive
 
-import android.app.Activity
-import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import java.io.File
+import java.io.IOException
 
 open class FilePicker : AppCompatActivity() {
+    private var destinationFileName: String? = null
+
+    private val filePickerLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            val fileName = destinationFileName
+            destinationFileName = null
+            if (uri != null && fileName != null) {
+                saveFileToInternalStorage(uri, fileName)
+            }
+        }
+
     protected fun openFilePickerAndSaveToInternalStorage(fileName: String) {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "text/plain" // Filter for TXT files
+        require(fileName == DIARY_FILE || fileName == DREAM_DIARY_FILE) {
+            "Unsupported diary file: $fileName"
         }
-
-        if (fileName == "tagebuch.txt") {
-            startActivityForResult(intent, REQUEST_CODE_PICK_DIARY_TXT_FILE)
-        } else if (fileName == "traumtagebuch.txt") {
-            startActivityForResult(intent, REQUEST_CODE_PICK_DREAMDIARY_TXT_FILE)
-        }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-
-        if (requestCode == REQUEST_CODE_PICK_DIARY_TXT_FILE && resultCode == Activity.RESULT_OK) {
-            data?.data?.let { uri ->
-                saveFileToInternalStorage(uri, "tagebuch.txt")
-            }
-        } else if (requestCode == REQUEST_CODE_PICK_DREAMDIARY_TXT_FILE && resultCode == Activity.RESULT_OK) {
-            data?.data?.let { uri ->
-                saveFileToInternalStorage(uri, "traumtagebuch.txt")
-            }
-        }
+        destinationFileName = fileName
+        filePickerLauncher.launch(arrayOf("text/plain"))
     }
 
     private fun saveFileToInternalStorage(uri: Uri, fileName: String) {
-        val file = File(filesDir, fileName)
-
-        contentResolver.openInputStream(uri)?.use { inputStream ->
-            file.outputStream().use { outputStream ->
-                inputStream.copyTo(outputStream)
+        val temporaryFile = File(filesDir, "$fileName.tmp")
+        try {
+            val inputStream = contentResolver.openInputStream(uri)
+                ?: throw IOException("The selected diary file could not be opened.")
+            inputStream.use { input ->
+                temporaryFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
             }
+            if (!temporaryFile.renameTo(File(filesDir, fileName))) {
+                throw IOException("The selected diary file could not be saved.")
+            }
+            Toast.makeText(this, "(Traum-)Tagebuch aktualisiert", Toast.LENGTH_SHORT).show()
+        } catch (_: IOException) {
+            temporaryFile.delete()
+            Toast.makeText(this, "Tagebuch konnte nicht aktualisiert werden", Toast.LENGTH_LONG).show()
         }
-
-        // Optionally, notify the user or update the UI
-        Toast.makeText(this, "(Traum-)Tagebuch aktualisiert", Toast.LENGTH_SHORT).show()
     }
 
     companion object {
-        private const val REQUEST_CODE_PICK_DIARY_TXT_FILE = 176 // Choose a unique request code
-        private const val REQUEST_CODE_PICK_DREAMDIARY_TXT_FILE = 177 // Choose a unique request code
+        private const val DIARY_FILE = "tagebuch.txt"
+        private const val DREAM_DIARY_FILE = "traumtagebuch.txt"
     }
 }

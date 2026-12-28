@@ -7,7 +7,7 @@
         android:layout_height="match_parent"
         tools:context=".MainActivity">
 
-    <include layout="@layout/content_main"/>
+    <include android:id="@+id/contentMain" layout="@layout/content_main"/>
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/setDateButton"
@@ -15,7 +15,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="@dimen/fab_margin"
-        android:contentDescription="Wanderer über dem Nebelmeer von Caspar David Friedrich"
+        android:contentDescription="@string/set_date_button_description"
         app:maxImageSize="40dp"
         app:srcCompat="@android:drawable/ic_menu_my_calendar" />
 
@@ -26,7 +26,7 @@
         android:layout_gravity="bottom|start"
         android:layout_margin="@dimen/fab_margin"
         android:clickable="true"
-        android:contentDescription="Wanderer über dem Nebelmeer von Caspar David Friedrich"
+        android:contentDescription="@string/jump_to_date_button_description"
         android:focusable="true"
         app:maxImageSize="34dp"
         app:srcCompat="@android:drawable/ic_menu_rotate" />
@@ -38,7 +38,7 @@
         android:layout_gravity="bottom|center"
         android:layout_margin="@dimen/fab_margin"
         android:clickable="true"
-        android:contentDescription="Wanderer über dem Nebelmeer von Caspar David Friedrich"
+        android:contentDescription="@string/reset_button_description"
         android:focusable="true"
         app:maxImageSize="40dp"
         app:srcCompat="@android:drawable/ic_menu_mylocation" />

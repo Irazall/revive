@@ -14,7 +14,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="@dimen/fab_margin"
-        android:contentDescription="Wanderer über dem Nebelmeer von Caspar David Friedrich"
+        android:contentDescription="@string/go_back_button_description"
         app:maxImageSize="40dp"
         app:srcCompat="@android:drawable/ic_menu_revert" />
 
