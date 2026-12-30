@@ -1,12 +1,18 @@
 package com.example.revive
 
+import android.Manifest
 import android.accounts.AccountManager
 import android.accounts.Account
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
@@ -14,6 +20,9 @@ import android.widget.NumberPicker
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.example.revive.databinding.ActivityMainBinding
@@ -39,6 +48,19 @@ class MainActivity : FilePicker() {
 
     // layout/activity_main.xml -> ActivityMainBinding usw.
     private lateinit var binding: ActivityMainBinding
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                prepareDailyReminder()
+            } else {
+                Toast.makeText(
+                    this@MainActivity,
+                    R.string.daily_reminder_permission_denied,
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
 
     private val accountPickerLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -92,6 +114,59 @@ class MainActivity : FilePicker() {
         binding.setDateButton.setOnClickListener { openCalendar() }
         binding.resetButton.setOnClickListener { resetApp() }
 
+    }
+
+    override fun onStart() {
+        super.onStart()
+        DailyReminderScheduler.markAppOpened(this)
+        prepareDailyReminder()
+    }
+
+    private fun prepareDailyReminder() {
+        val preferences = getSharedPreferences(REMINDER_PREFERENCES, MODE_PRIVATE)
+        val hasNotificationPermission =
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) ||
+                (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED)
+        val notificationsEnabled = hasNotificationPermission &&
+            NotificationManagerCompat.from(this).areNotificationsEnabled()
+        if (!notificationsEnabled) {
+            if (!hasNotificationPermission &&
+                !preferences.getBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, false)
+            ) {
+                preferences.edit { putBoolean(KEY_NOTIFICATION_PERMISSION_REQUESTED, true) }
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            return
+        }
+
+        val alarmManager = getSystemService(AlarmManager::class.java)
+        val needsExactAlarmAccess =
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) &&
+                (alarmManager?.canScheduleExactAlarms() == false)
+        if (needsExactAlarmAccess && !preferences.getBoolean(KEY_EXACT_ALARM_PROMPTED, false)) {
+            preferences.edit { putBoolean(KEY_EXACT_ALARM_PROMPTED, true) }
+            DailyReminderScheduler.scheduleNext(this)
+            AlertDialog.Builder(this)
+                .setTitle(R.string.daily_reminder_exact_access_title)
+                .setMessage(R.string.daily_reminder_exact_access_message)
+                .setPositiveButton(R.string.daily_reminder_exact_access_open_settings) { _, _ ->
+                    val settingsIntent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                        .setData("package:$packageName".toUri())
+                    try {
+                        startActivity(settingsIntent)
+                    } catch (exception: ActivityNotFoundException) {
+                        Log.e(TAG, "Could not open exact alarm settings.", exception)
+                    }
+                }
+                .setNegativeButton(R.string.daily_reminder_exact_access_not_now) { _, _ ->
+                    DailyReminderScheduler.scheduleNext(this)
+                }
+                .setOnCancelListener { DailyReminderScheduler.scheduleNext(this) }
+                .show()
+        } else {
+            DailyReminderScheduler.scheduleNext(this)
+        }
     }
 
     private fun resetApp() {
@@ -289,6 +364,9 @@ class MainActivity : FilePicker() {
 
     private companion object {
         const val TAG = "MainActivity"
+        const val REMINDER_PREFERENCES = "daily_reminder"
+        const val KEY_NOTIFICATION_PERMISSION_REQUESTED = "notification_permission_requested"
+        const val KEY_EXACT_ALARM_PROMPTED = "exact_alarm_prompted"
     }
 
 }

@@ -22,6 +22,10 @@ The app imports Google Docs directly as plain text and replaces the correspondin
 
 The app requests the `drive.readonly` OAuth scope. This scope permits reading all files in the connected Drive; Revive only lists Google Docs and exports the documents selected for a diary. Google classifies this as a restricted scope, so public distribution can require OAuth verification. Drive's Docs export API also limits each exported document to 10 MB.
 
+# Daily reminder
+
+Revive schedules a reminder for 17:00 local time if the app has not been opened that day. Android 13 and later require notification permission. On Android 12 and later, Revive offers the **Alarms & reminders** special access for more punctual delivery; if declined, it falls back to an inexact alarm that Android may delay. The alarm is restored after device restart and adjusted after system time or time-zone changes.
+
 # Contributing
 
 Take a look at the issues in this repository and assign them at your will. If you want to implement larger features, do this on a feature branch.

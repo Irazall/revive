@@ -18,6 +18,14 @@
     <string name="drive_choose_diary_documents">Google-Docs für das Tagebuch auswählen</string>
     <string name="drive_choose_dream_diary_documents">Google-Docs für das Traumtagebuch auswählen</string>
     <string name="drive_import_selected">Auswahl importieren</string>
+    <string name="daily_reminder_message">Hey, interessiert dich nicht, was heute vor einem Jahr war? Öffne schnell die App!</string>
+    <string name="daily_reminder_channel_name">Tägliche Erinnerung</string>
+    <string name="daily_reminder_channel_description">Erinnert dich, wenn du Revive bis 17 Uhr noch nicht geöffnet hast.</string>
+    <string name="daily_reminder_permission_denied">Benachrichtigungen sind deaktiviert. Aktiviere sie in den Android-Einstellungen, um die tägliche Erinnerung zu erhalten.</string>
+    <string name="daily_reminder_exact_access_title">Erinnerung pünktlich um 17 Uhr</string>
+    <string name="daily_reminder_exact_access_message">Erlaube Revive den Zugriff auf „Alarme und Erinnerungen“, damit die Benachrichtigung möglichst genau um 17 Uhr erscheint. Wenn du ablehnst, kann Android die Erinnerung verzögern.</string>
+    <string name="daily_reminder_exact_access_open_settings">Einstellungen öffnen</string>
+    <string name="daily_reminder_exact_access_not_now">Ungenauen Alarm verwenden</string>
     <string name="dream_activity_label">&appname; - Traumtagebuch</string>
     <string name="main_activity_label">&appname; - Tagebuch</string>
     <string name="search_hint">Gib ein oder mehrere Suchbegriffe ein</string>
