@@ -3,11 +3,11 @@
         xmlns:tools="http://schemas.android.com/tools"
         tools:context="com.example.revive.MainActivity">
     <item
-            android:id="@+id/action_update_diary"
-            android:title="@string/action_update_diary" />
+        android:id="@+id/action_select_diary_documents"
+        android:title="@string/action_select_diary_documents" />
     <item
-        android:id="@+id/action_update_dreamdiary"
-        android:title="@string/action_update_dreamdiary" />
+        android:id="@+id/action_select_dream_diary_documents"
+        android:title="@string/action_select_dream_diary_documents" />
     <item
             android:id="@+id/action_connect_google_photos"
             android:title="@string/action_connect_google_photos" />

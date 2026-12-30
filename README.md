@@ -12,6 +12,16 @@ I started this project to learn programming Android apps and Kotlin.
 5. Create a virtual device (Google Pixel 7, Android 15, API 35) and run it
 6. Hit `ALT` + `Shift` + `F10` to install and run the app on the virtual device
 
+# Google Drive diary import
+
+The app imports Google Docs directly as plain text and replaces the corresponding local diary. The selected Google Docs are stored separately for the normal diary and the dream diary. To set up Drive access:
+
+1. In Google Cloud Console, enable the Google Drive API for a project and configure the OAuth consent screen. For personal testing, add the Google account used on the device as a test user.
+2. Create an **Android** OAuth client using the application ID `com.example.revive` and the SHA-1 fingerprint reported for the build variant by `./gradlew signingReport`.
+3. Run the app and choose **Google-Docs für Tagebuch auswählen** or **Google-Docs für Traumtagebuch auswählen** once. Select the Docs to import; later **Tagebuch aktualisieren** and **Traumtagebuch aktualisieren** actions refresh those selections and overwrite the local copies.
+
+The app requests the `drive.readonly` OAuth scope. This scope permits reading all files in the connected Drive; Revive only lists Google Docs and exports the documents selected for a diary. Google classifies this as a restricted scope, so public distribution can require OAuth verification. Drive's Docs export API also limits each exported document to 10 MB.
+
 # Contributing
 
 Take a look at the issues in this repository and assign them at your will. If you want to implement larger features, do this on a feature branch.

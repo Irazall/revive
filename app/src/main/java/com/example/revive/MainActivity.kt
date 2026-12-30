@@ -174,7 +174,7 @@ class MainActivity : FilePicker() {
             SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(wantedDate.time)
         val diaryText = fileText.find { it.contains(wantedDateFormatted) }
         this.currentDate = wantedDate
-        return diaryText?.substringAfter(wantedDateFormatted)?.trimStart()
+        return diaryText?.substringAfter(wantedDateFormatted)?.removePrefix("_")?.trimStart()
             ?: "gab es keinen Eintrag."
     }
 
@@ -191,12 +191,12 @@ class MainActivity : FilePicker() {
         return when (item.itemId) {
             R.id.action_settings -> true
             R.id.action_search -> openSearchBar()
-            R.id.action_update_diary -> {
-                openFilePickerAndSaveToInternalStorage("tagebuch.txt")
+            R.id.action_select_diary_documents -> {
+                updateDiaryFromDrive("tagebuch.txt", chooseDocuments = true)
                 true
             }
-            R.id.action_update_dreamdiary -> {
-                openFilePickerAndSaveToInternalStorage("traumtagebuch.txt")
+            R.id.action_select_dream_diary_documents -> {
+                updateDiaryFromDrive("traumtagebuch.txt", chooseDocuments = true)
                 true
             }
 

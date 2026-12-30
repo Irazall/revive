@@ -36,7 +36,10 @@ class DreamActivity : FilePicker() {
 
         // Set text information
         val mainText = binding.contentMain.mainText
-        val diaryText = "Heute vor einem Jahr hast du geträumt, dass ${findText(wantedDate)}"
+        val dreamDescription = findText(wantedDate)
+        val diaryText = dreamDescription?.let {
+            "Heute vor einem Jahr hast du geträumt, dass $it"
+        } ?: "Heute vor einem Jahr hast du nichts geträumt."
         mainText.text = diaryText
 
         // Set gestures
@@ -59,7 +62,7 @@ class DreamActivity : FilePicker() {
         val mainImage = binding.contentMain.mainImage
         mainImage.setImageResource(R.drawable.placeholder)
 
-        // Set Float Action Butttons
+        // Set Float Action Buttons
         binding.jumpToDateButton.setOnClickListener { openYearSelection() }
         binding.setDateButton.setOnClickListener { openCalendar() }
         binding.resetButton.setOnClickListener { resetApp() }
@@ -97,7 +100,10 @@ class DreamActivity : FilePicker() {
         val wantedDateFormatted =
             SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(wantedDate.time)
         val mainText = binding.contentMain.mainText
-        val diaryText = "Am $wantedDateFormatted hast du geträumt, dass ${findText(wantedDate)}"
+        val dreamDescription = findText(wantedDate)
+        val diaryText = dreamDescription?.let {
+            "Am $wantedDateFormatted hast du geträumt, dass $it"
+        } ?: "Am $wantedDateFormatted hast du nichts geträumt."
         mainText.text = diaryText
     }
 
@@ -138,17 +144,14 @@ class DreamActivity : FilePicker() {
         builder.show()
     }
 
-    private fun findText(wantedDate: Calendar): String {
+    private fun findText(wantedDate: Calendar): String? {
         // get text file from Google Drive
         val fileText: List<String> = readDiary("traumtagebuch", this)
         val wantedDateFormatted =
             SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(wantedDate.time)
         val diaryText = fileText.find { it.contains(wantedDateFormatted) }
         this.currentDate = wantedDate
-        return when (diaryText == null) {
-            true -> "..."
-            false -> diaryText.substringAfter(wantedDateFormatted).trimStart()
-        }
+        return diaryText?.substringAfter(wantedDateFormatted)?.removePrefix("_")?.trimStart()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -164,12 +167,12 @@ class DreamActivity : FilePicker() {
         return when (item.itemId) {
             R.id.action_settings -> true
             R.id.action_search -> openSearchBar()
-            R.id.action_update_diary -> {
-                openFilePickerAndSaveToInternalStorage("tagebuch.txt")
+            R.id.action_select_diary_documents -> {
+                updateDiaryFromDrive("tagebuch.txt", chooseDocuments = true)
                 return true
             }
-            R.id.action_update_dreamdiary -> {
-                openFilePickerAndSaveToInternalStorage("traumtagebuch.txt")
+            R.id.action_select_dream_diary_documents -> {
+                updateDiaryFromDrive("traumtagebuch.txt", chooseDocuments = true)
                 return true
             }
 
